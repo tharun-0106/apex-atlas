@@ -1,14 +1,27 @@
 import { Link } from 'react-router-dom'
 
+/** A racing line clipping an apex: the mark. */
+export function LogoMark({ className = 'h-7 w-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="logo-g" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0%" stopColor="#2EE6FF" />
+          <stop offset="100%" stopColor="#FF2E88" />
+        </linearGradient>
+      </defs>
+      <path d="M4 28 C 10 28, 12 6, 16 6 S 22 28, 28 28" fill="none" stroke="url(#logo-g)" strokeWidth="3.2" strokeLinecap="round" />
+      <circle cx="16" cy="6" r="2.6" fill="#fff" />
+    </svg>
+  )
+}
+
 export default function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-3" aria-label="Apex Atlas home">
-      <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden="true">
-        <rect width="32" height="32" fill="#E10600" />
-        <path d="M16 6 7 26h4.4l1.5-3.6h6.2l1.5 3.6H25L16 6Zm0 8.6 2.1 5H13.9l2.1-5Z" fill="#fff" />
-      </svg>
-      <span className="font-display text-2xl font-bold uppercase leading-none tracking-wider">
-        Apex<span className="text-apex"> Atlas</span>
+    <Link to="/" className="group flex items-center gap-2.5" aria-label="Apex Atlas home">
+      <LogoMark />
+      <span className="font-display text-[15px] font-bold uppercase tracking-[0.08em]">
+        Apex<span className="text-muted transition group-hover:text-fg">Atlas</span>
       </span>
     </Link>
   )

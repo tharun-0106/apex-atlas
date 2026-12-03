@@ -1,6 +1,6 @@
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
+from app.core.upsert import insert_for
 
 from app.models.result import Result
 
@@ -10,9 +10,9 @@ class ResultRepository:
         self.db = db
 
     def upsert(self, data: dict) -> Result:
-        stmt = insert(Result).values(**data)
+        stmt = insert_for(self.db, Result).values(**data)
         stmt = stmt.on_conflict_do_update(
-            constraint="uq_result_race_driver",
+            index_elements=["race_id", "driver_id"],
             set_={
                 "constructor_id": stmt.excluded.constructor_id,
                 "number": stmt.excluded.number,

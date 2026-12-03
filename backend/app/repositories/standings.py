@@ -1,6 +1,6 @@
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
+from app.core.upsert import insert_for
 
 from app.models.standing import ConstructorStanding, DriverStanding
 
@@ -10,9 +10,9 @@ class StandingsRepository:
         self.db = db
 
     def upsert_driver_standing(self, data: dict) -> DriverStanding:
-        stmt = insert(DriverStanding).values(**data)
+        stmt = insert_for(self.db, DriverStanding).values(**data)
         stmt = stmt.on_conflict_do_update(
-            constraint="uq_driver_standing_season_driver_round",
+            index_elements=["season_year", "driver_id", "round"],
             set_={
                 "points": stmt.excluded.points,
                 "position": stmt.excluded.position,
@@ -23,9 +23,9 @@ class StandingsRepository:
         return self.db.execute(stmt).scalar_one()
 
     def upsert_constructor_standing(self, data: dict) -> ConstructorStanding:
-        stmt = insert(ConstructorStanding).values(**data)
+        stmt = insert_for(self.db, ConstructorStanding).values(**data)
         stmt = stmt.on_conflict_do_update(
-            constraint="uq_constructor_standing_season_constructor_round",
+            index_elements=["season_year", "constructor_id", "round"],
             set_={
                 "points": stmt.excluded.points,
                 "position": stmt.excluded.position,

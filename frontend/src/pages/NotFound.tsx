@@ -1,17 +1,14 @@
 import { Link } from 'react-router-dom'
-import PageTransition from '../components/PageTransition'
 
 export default function NotFound() {
   return (
-    <PageTransition>
-      <section className="container-x pb-12 pt-32">
-        <p className="eyebrow">Off track</p>
-        <h1 className="mt-3 font-display text-7xl font-extrabold uppercase leading-none sm:text-9xl">404</h1>
-        <p className="mt-6 text-lg text-muted">That page doesn&apos;t exist.</p>
-        <Link to="/" className="btn-primary mt-8">
-          Back to the grid
-        </Link>
-      </section>
-    </PageTransition>
+    <section className="shell flex min-h-[70vh] flex-col justify-center pt-24">
+      <p className="eyebrow">Off track</p>
+      <h1 className="display mt-4 text-[clamp(5rem,18vw,14rem)] text-white/90">404</h1>
+      <p className="mt-4 text-lg text-muted">Into the gravel. That page doesn&apos;t exist.</p>
+      <Link to="/" className="btn-light mt-8 w-max">
+        Back to the grid
+      </Link>
+    </section>
   )
 }

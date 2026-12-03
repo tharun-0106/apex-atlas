@@ -5,6 +5,8 @@ import { defineConfig, loadEnv } from 'vite'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '')
   return {
+    // Sub-path hosting such as GitHub Pages (/apex-atlas/) sets VITE_BASE
+    base: env.VITE_BASE || '/',
     plugins: [react()],
     server: {
       port: 5173,

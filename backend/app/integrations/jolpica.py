@@ -1,4 +1,5 @@
 """Jolpica (Ergast-compatible) F1 API client."""
+import asyncio
 import logging
 from typing import Any, Callable
 
@@ -8,6 +9,9 @@ from app.core.config import get_settings
 from app.integrations.base import HistoricalDataProvider
 
 logger = logging.getLogger("apex_atlas.integrations.jolpica")
+
+MAX_RETRIES = 5
+REQUEST_SPACING_SECONDS = 0.5
 
 
 class JolpicaClient(HistoricalDataProvider):
@@ -21,7 +25,17 @@ class JolpicaClient(HistoricalDataProvider):
     async def _get_page(self, client: httpx.AsyncClient, path: str, limit: int = 100, offset: int = 0) -> dict[str, Any]:
         url = f"{self.base_url}/{path.lstrip('/')}"
         params = {"limit": limit, "offset": offset}
-        response = await client.get(url, params=params)
+        for attempt in range(MAX_RETRIES):
+            response = await client.get(url, params=params)
+            if response.status_code == 429 or response.status_code >= 500:
+                # Jolpica rate-limits bursts (about 4 req/s, 500 req/h); back off and retry
+                wait = float(response.headers.get("Retry-After") or 2 ** (attempt + 1))
+                logger.warning("Jolpica %s on %s, retrying in %.0fs", response.status_code, path, wait)
+                await asyncio.sleep(wait)
+                continue
+            response.raise_for_status()
+            await asyncio.sleep(REQUEST_SPACING_SECONDS)
+            return response.json()
         response.raise_for_status()
         return response.json()
 
@@ -49,6 +63,13 @@ class JolpicaClient(HistoricalDataProvider):
                     break
 
         return items
+
+    async def fetch_season(self, year: int) -> dict[str, Any] | None:
+        seasons = await self._fetch_all(
+            f"{year}/seasons.json",
+            lambda mr: mr.get("SeasonTable", {}).get("Seasons", []),
+        )
+        return seasons[0] if seasons else None
 
     async def fetch_season_schedule(self, year: int) -> list[dict[str, Any]]:
         path = f"{year}.json"
@@ -79,11 +100,32 @@ class JolpicaClient(HistoricalDataProvider):
         )
 
     async def fetch_race_results(self, year: int, round_number: int | None = None) -> list[dict[str, Any]]:
+        """Races with their `Results`; pieces of a race split across pages are merged."""
         path = f"{year}/{round_number}/results.json" if round_number else f"{year}/results.json"
-        return await self._fetch_all(
+        pieces = await self._fetch_all(
             path,
             lambda mr: mr.get("RaceTable", {}).get("Races", []),
         )
+        merged: dict[str, dict[str, Any]] = {}
+        for race in pieces:
+            entry = merged.setdefault(race["round"], {**race, "Results": []})
+            entry["Results"].extend(race.get("Results", []))
+        return list(merged.values())
+
+    async def fetch_sprint_results(self, year: int) -> list[dict[str, Any]]:
+        """Races that had a sprint, each with its `SprintResults`.
+
+        Pages split by result row, so one race can arrive in two pieces; merge them.
+        """
+        pieces = await self._fetch_all(
+            f"{year}/sprint.json",
+            lambda mr: mr.get("RaceTable", {}).get("Races", []),
+        )
+        merged: dict[str, dict[str, Any]] = {}
+        for race in pieces:
+            entry = merged.setdefault(race["round"], {**race, "SprintResults": []})
+            entry["SprintResults"].extend(race.get("SprintResults", []))
+        return list(merged.values())
 
     async def fetch_driver_standings(self, year: int) -> list[dict[str, Any]]:
         path = f"{year}/driverStandings.json"

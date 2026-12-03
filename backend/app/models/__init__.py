@@ -5,6 +5,7 @@ from app.models.driver import Driver
 from app.models.race import Race
 from app.models.result import Result
 from app.models.season import Season
+from app.models.sprint_result import SprintResult
 from app.models.standing import ConstructorStanding, DriverStanding
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "Race",
     "Result",
     "Season",
+    "SprintResult",
 ]

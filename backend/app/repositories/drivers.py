@@ -1,6 +1,6 @@
 from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+from app.core.upsert import insert_for
 
 from app.models.driver import Driver
 
@@ -10,7 +10,7 @@ class DriverRepository:
         self.db = db
 
     def upsert(self, data: dict) -> Driver:
-        stmt = insert(Driver).values(**data)
+        stmt = insert_for(self.db, Driver).values(**data)
         stmt = stmt.on_conflict_do_update(
             index_elements=[Driver.driver_ref],
             set_={

@@ -2,8 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.schemas.insights import CalendarRace
 from app.schemas.race import RaceResponse
 from app.schemas.result import RaceWithResultsResponse, ResultResponse
+from app.services.insights import calendar, latest_season
 from app.services.races import RaceService
 from app.services.seasons import SeasonService
 
@@ -18,6 +20,16 @@ def get_races(
     target_year = year or SeasonService(db).get_summary()["year"]
     service = RaceService(db)
     return service.list_races_by_season(target_year)
+
+
+@router.get("/calendar", response_model=list[CalendarRace])
+def get_calendar(
+    year: int | None = Query(None, description="Season year (defaults to latest)"),
+    db: Session = Depends(get_db),
+) -> list[CalendarRace]:
+    """The season's rounds with status (completed / next / upcoming), podiums and sprint flags."""
+    target_year = year or latest_season(db)
+    return calendar(db, target_year) if target_year else []
 
 
 @router.get("/upcoming", response_model=RaceResponse | None)

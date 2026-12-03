@@ -1,6 +1,6 @@
 from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+from app.core.upsert import insert_for
 
 from app.models.constructor import Constructor
 
@@ -10,7 +10,7 @@ class ConstructorRepository:
         self.db = db
 
     def upsert(self, data: dict) -> Constructor:
-        stmt = insert(Constructor).values(**data)
+        stmt = insert_for(self.db, Constructor).values(**data)
         stmt = stmt.on_conflict_do_update(
             index_elements=[Constructor.constructor_ref],
             set_={

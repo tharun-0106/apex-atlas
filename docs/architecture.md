@@ -1,40 +1,61 @@
 # Architecture
 
-## Backend layering
+## Backend
 
 ```
-router (HTTP, validation) → service (business logic) → repository (DB) → models
-                                   ↓
-                            integrations (external providers)
+router (HTTP) → service (read models, sync) → repository / SQLAlchemy → models
+                       ↓
+                integrations (Jolpica, track geometry)
 ```
 
-- `core/` config (env-driven), logging, DB engine/session.
-- `models/` SQLAlchemy 2.0 ORM models (`Season`, `Circuit`, `Driver`, `Constructor`, `Race`, `Result`, `DriverStanding`, `ConstructorStanding`).
-- `repositories/` Database access routines (`CircuitRepository`, `DriverRepository`, etc.) supporting conflict-safe upserts.
-- `services/` Business logic & sync service (`SyncService`, `CircuitService`, `DriverService`, `RaceService`, `StandingsService`).
-- `schemas/` Pydantic request/response models.
-- `integrations/base.py` provider protocols. Concrete `JolpicaClient` fetches and normalizes Jolpica Ergast API payloads.
-- All routes are mounted under `/api/v1` (`/health`, `/seasons`, `/circuits`, `/drivers`, `/races`, `/standings`, `/sync`).
+- `core/`: settings from the environment, logging, the engine and sessions. `get_optional_db` yields `None`
+  instead of failing, for endpoints that still have something to say without PostgreSQL. A lost database
+  connection anywhere becomes a 503 with a readable message.
+- `models/`: `Season`, `Circuit`, `Driver`, `Constructor`, `Race`, `Result`, `SprintResult`, `DriverStanding`,
+  `ConstructorStanding`.
+- `services/sync.py`: fetches a whole season from Jolpica, then writes it in one transaction. Driver,
+  constructor and circuit ids are mapped in memory rather than looked up row by row.
+- `services/track_layouts.py`: builds `data/track_layouts.json` from MultiViewer lap traces, with bacinger
+  outlines as the fallback. It resamples each trace to 1 m, rotates it for display, simplifies it (RDP) and
+  smooths it into a Bezier path. Each corner gets its turn direction, heading change, distance from the line
+  and gap to the next corner. The API serves this file directly.
+- `services/insights.py`: the composed read models the frontend uses (tracks, overview, calendar, points
+  progression, season drivers, driver profiles). Plain SQLAlchemy, so tests run them on in-memory SQLite.
+- `cli.py`: `sync` and `build-layouts`. Nothing writes through the HTTP API.
 
-## Frontend layering
+### Endpoints (`/api/v1`)
 
-`pages` compose `components`; data flows through `services` (Axios, typed with `types/`) and the `useAsync`
-hook, which standardizes loading and error states (`LoadingSkeleton`, `ErrorState`, `EmptyState`).
+| Endpoint | Needs DB | Purpose |
+|----------|----------|---------|
+| `GET /health` | no | API and database status |
+| `GET /tracks`, `GET /tracks/{ref}` | no (history only) | Circuit maps, corners, records, winners |
+| `GET /overview` | yes | Home page: next race, last podium, top of both championships |
+| `GET /races/calendar?year=` | yes | Rounds with status, podiums, sprint flags |
+| `GET /standings?year=` | yes | Both championships, drivers with their current team |
+| `GET /standings/progression?year=` | yes | Cumulative points after each round |
+| `GET /drivers/season?year=` | yes | The season's drivers with stats |
+| `GET /drivers/{ref}/profile?year=` | yes | Career totals, seasons, race-by-race results |
 
-- `Home.tsx` loads live season statistics, next/featured Grand Prix, featured circuits, championship leaders, latest race results, and top standings preview.
+The older `seasons`, `circuits`, `races`, `standings/drivers|constructors` endpoints remain.
 
-## Preparing for the Live Race Center
+## Frontend
 
-- Provider protocols already separate historical and live sources.
-- A `/api/v1/live` router and WebSocket endpoint can be added beside existing routers without restructuring.
-- Redis can slot in behind the service layer as a cache; nothing in the current code assumes its absence.
+- `components/TrackMap.tsx` draws every map in the app. The track is a neon gradient stroke under a narrower
+  black stroke, so only its edges glow. On top are a blurred halo, a lap "runner" (a dash animated along a
+  `pathLength=1000` path) and corner markers. A corner's stretch of track is lit by a dash offset to its share
+  of the lap.
+- `pages/Tracks.tsx` + `TrackDetail.tsx`: `/tracks` and `/tracks/:ref` render the same element, so the grid
+  stays mounted and the detail opens over it. The overlay grows from the clicked card's rectangle with an
+  animated `clip-path`; direct links fade in instead.
+- `components/ProgressionChart.tsx`: a responsive SVG line chart. Teammates are told apart by dashes, end labels
+  are nudged apart so they never overlap, and hovering shows a per-round tooltip.
+- Data comes through `services/api.ts` and the `useAsync` hook. `useTracks` fetches circuit outlines once per
+  page load and shares them across pages.
+- The design tokens live in `tailwind.config.js` and `styles/index.css`. The fonts are Unbounded (display),
+  Inter Tight (text) and JetBrains Mono (numbers), all self-hosted through `@fontsource`.
 
-## Roadmap & Status
+## Next
 
-- [x] **Phase 1: Foundation** (FastAPI, React + TypeScript, PostgreSQL, health checks)
-- [x] **Phase 2: Data Integration** (Jolpica client, schema migrations, sync pipeline, REST API endpoints, live homepage data)
-- [x] **Phase 3: Circuit Explorer** (Interactive SVG track maps, technical telemetry specs, DRS activation zones, search/region filtering, and circuit detail views with historical winners archive)
-- [ ] **Phase 4: Driver & Constructor Explorer** (Profiles, head-to-head records, career breakdowns)
-- [ ] **Phase 5: Calendar & Analytics** (Interactive race weekends, countdown timers, Recharts championship progression)
-- [ ] **Phase 6: Advanced Experience** (Three.js 3D track/car visualizations)
-- [ ] **Phase 7: Live Race Center** (OpenF1, WebSockets, real-time timing & telemetry)
+- Qualifying results, to add poles and pole-to-win records.
+- Per-corner speed and gear from OpenF1 car data on the lap trace, to colour the lining by speed.
+- A live timing view (OpenF1, WebSockets) on top of the same `TrackMap`.

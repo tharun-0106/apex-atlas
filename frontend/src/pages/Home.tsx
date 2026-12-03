@@ -1,384 +1,377 @@
-import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import EmptyState from '../components/EmptyState'
-import ErrorState from '../components/ErrorState'
-import Hero from '../components/Hero'
-import LoadingSkeleton, { CardSkeleton } from '../components/LoadingSkeleton'
-import PageTransition from '../components/PageTransition'
-import RaceCountdown from '../components/RaceCountdown'
-import SectionHeader from '../components/SectionHeader'
-import SeasonSelector from '../components/SeasonSelector'
-import StandingsTabs from '../components/StandingsTabs'
-import StatCard from '../components/StatCard'
+import TrackMap from '../components/TrackMap'
+import { Countdown, Reveal, Skeleton, TeamStripe } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
-import { getCircuits } from '../services/circuitService'
-import { getLatestCompletedRace, getUpcomingRace } from '../services/raceService'
-import { getSeasons, getSeasonSummary } from '../services/seasonService'
-import { getConstructorStandings, getDriverStandings } from '../services/standingsService'
-import { getCountryFlag } from '../utils/countryFlags'
-import { getTeamTheme } from '../utils/f1Teams'
+import { useTrackIndex } from '../hooks/useTracks'
+import { api } from '../services/api'
+import type { CalendarRace, Overview, StandingRow, TrackSummary } from '../types/api'
+import { fullName, km, pts, raceStart, trackLining, weekendRange } from '../utils/format'
+import { teamColor } from '../utils/teams'
+
+const FEATURED = 'monaco'
 
 export default function Home() {
-  const [selectedYear, setSelectedYear] = useState<number>(2026)
-
-  // Load available seasons
-  const { data: seasonsList } = useAsync(getSeasons)
-  const seasons = seasonsList && seasonsList.length > 0 ? seasonsList : [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017]
-
-  // Synchronize initial selectedYear with latest available season
-  useEffect(() => {
-    if (seasonsList && seasonsList.length > 0 && !seasonsList.includes(selectedYear)) {
-      setSelectedYear(seasonsList[0])
-    }
-  }, [seasonsList, selectedYear])
-
-  // Data queries parameterized by selectedYear
-  const {
-    data: summary,
-    loading: summaryLoading,
-    error: summaryError,
-    reload: reloadSummary,
-  } = useAsync(() => getSeasonSummary(selectedYear), [selectedYear])
-
-  const {
-    data: upcomingRace,
-    loading: upcomingLoading,
-    error: upcomingError,
-    reload: reloadUpcoming,
-  } = useAsync(() => getUpcomingRace(selectedYear), [selectedYear])
-
-  const {
-    data: circuits,
-    loading: circuitsLoading,
-    error: circuitsError,
-    reload: reloadCircuits,
-  } = useAsync(() => getCircuits(undefined, 4), [selectedYear])
-
-  const {
-    data: topDrivers,
-    loading: driversLoading,
-    error: driversError,
-    reload: reloadDrivers,
-  } = useAsync(() => getDriverStandings(selectedYear, 8), [selectedYear])
-
-  const {
-    data: latestRaceData,
-    loading: latestLoading,
-    error: latestError,
-    reload: reloadLatest,
-  } = useAsync(() => getLatestCompletedRace(selectedYear), [selectedYear])
-
-  const {
-    data: constructorStandings,
-    loading: constrLoading,
-  } = useAsync(() => getConstructorStandings(selectedYear, 10), [selectedYear])
-
-  const isLiveSeason = selectedYear === 2026
+  const overview = useAsync(() => api.overview(), [])
+  const tracks = useTrackIndex()
+  const ov = overview.data
+  const next = ov?.next_race ?? null
+  const heroTrack = tracks.index.get(next?.circuit_ref ?? '') ?? tracks.index.get(FEATURED) ?? null
 
   return (
-    <PageTransition>
-      <Hero />
+    <>
+      <Hero overview={ov} race={next} track={heroTrack} loading={overview.loading && tracks.loading} />
+      {ov?.last_race && <LastRaceTicker race={ov.last_race} />}
+      <Destinations overview={ov} tracks={tracks.data ?? []} />
+      {ov && ov.drivers.length > 0 && <Championship overview={ov} />}
+      {ov?.last_race && ov.last_race.podium.length === 3 && <Podium race={ov.last_race} />}
+    </>
+  )
+}
 
-      {/* Season Overview & Controls */}
-      <section className="container-x py-14">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-line/40 pb-6 mb-8">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="eyebrow">{selectedYear} Championship</span>
-              {isLiveSeason && (
-                <span className="inline-flex items-center gap-1 rounded bg-apex/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-apex border border-apex/40 animate-pulse">
-                  <span className="h-1.5 w-1.5 rounded-full bg-apex" /> Live Season
-                </span>
+function Hero({
+  overview,
+  race,
+  track,
+  loading,
+}: {
+  overview: Overview | null
+  race: CalendarRace | null
+  track: TrackSummary | null
+  loading: boolean
+}) {
+  const [a, b] = trackLining(track?.circuit_ref ?? FEATURED)
+  const words = (race?.name ?? 'Every circuit, every corner').split(' ')
+  const finale = race && overview && race.round === overview.total_races
+
+  return (
+    <section className="noise relative flex min-h-[100svh] items-center overflow-hidden pb-16 pt-28">
+      <div
+        className="pointer-events-none absolute inset-0 opacity-25"
+        style={{
+          background: `radial-gradient(45% 55% at 72% 50%, ${a}55, transparent 70%), radial-gradient(35% 45% at 90% 85%, ${b}44, transparent 70%)`,
+        }}
+      />
+      <div className="grid-bg pointer-events-none absolute inset-0" />
+
+      <div className="shell relative grid items-center gap-10 lg:grid-cols-12">
+        <div className="lg:col-span-6 xl:col-span-5">
+          <motion.p
+            className="eyebrow flex items-center gap-2"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.1 }}
+          >
+            {race ? (
+              <>
+                <span className="h-1.5 w-1.5 animate-pulse2 rounded-full bg-volt" />
+                {finale ? 'Season finale' : 'Next race'} · Round {race.round}
+                {overview ? ` of ${overview.total_races}` : ''} · {weekendRange(race.date)}
+              </>
+            ) : (
+              'Apex Atlas · Formula 1, mapped'
+            )}
+          </motion.p>
+
+          <h1 className="display mt-6 text-[clamp(2.8rem,7.4vw,6.6rem)]">
+            {words.map((w, i) => (
+              <span key={i} className="block overflow-hidden">
+                <motion.span
+                  className="block"
+                  initial={{ y: '105%' }}
+                  animate={{ y: 0 }}
+                  transition={{ duration: 0.9, delay: 0.15 + i * 0.08, ease: [0.2, 0.8, 0.2, 1] }}
+                >
+                  {w}
+                </motion.span>
+              </span>
+            ))}
+          </h1>
+
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
+            {race ? (
+              <>
+                <p className="mt-6 text-lg text-muted">
+                  {race.circuit_name} · {race.locality}, {race.country}
+                  {race.has_sprint && <span className="chip ml-3 !py-0.5 text-volt">Sprint</span>}
+                </p>
+                <div className="mt-10">
+                  <Countdown to={raceStart(race.date, race.time)} />
+                </div>
+              </>
+            ) : (
+              <p className="mt-6 max-w-md text-lg text-muted">
+                Real lap traces of every Grand Prix circuit since 2017, with each corner analysed. Plus the
+                championship, calendar and drivers.
+              </p>
+            )}
+            <div className="mt-10 flex flex-wrap gap-3">
+              {track && (
+                <Link to={`/tracks/${track.circuit_ref}`} className="btn-light">
+                  {race ? 'Open the circuit' : `Open ${track.locality ?? 'a circuit'}`} <span aria-hidden>→</span>
+                </Link>
               )}
+              <Link to={race ? '/calendar' : '/tracks'} className="btn-outline">
+                {race ? 'Season calendar' : 'All circuits'}
+              </Link>
             </div>
-            <h2 className="mt-1 font-display text-3xl font-black uppercase tracking-wider text-fg">
-              Season Overview
-            </h2>
-          </div>
-          <SeasonSelector
-            seasons={seasons}
-            selectedYear={selectedYear}
-            onSelectYear={(yr) => setSelectedYear(yr)}
-          />
+          </motion.div>
         </div>
 
-        {summaryLoading ? (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-        ) : summaryError ? (
-          <ErrorState message={summaryError} onRetry={reloadSummary} />
-        ) : (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatCard label="Grands Prix" value={summary?.total_races} hint="Scheduled rounds" />
-            <StatCard label="Completed" value={summary?.completed_races} hint="Races run" />
-            <StatCard label="Drivers" value={summary?.total_drivers} hint="On the grid" />
-            <StatCard label="Constructors" value={summary?.total_constructors} hint="Competing teams" />
-          </div>
-        )}
-      </section>
+        <div className="relative lg:col-span-6 xl:col-span-7">
+          {track ? (
+            <Link to={`/tracks/${track.circuit_ref}`} aria-label={`Open ${track.name}`} className="block">
+              <div className="relative mx-auto aspect-[4/3] w-full max-w-[820px]">
+                <TrackMap track={track} variant="hero" draw runner lit className="absolute inset-0 h-full w-full" />
+              </div>
+              <div className="mt-2 flex justify-center gap-6 font-mono text-[11px] uppercase tracking-wider text-dim">
+                <span>{km(track.official_length_m ?? track.traced_length_m)} km</span>
+                <span>{track.corner_count || '—'} turns</span>
+                <span>{track.direction ?? ''}</span>
+              </div>
+            </Link>
+          ) : (
+            loading && <Skeleton className="mx-auto aspect-[4/3] w-full max-w-[820px] !rounded-[40px] opacity-40" />
+          )}
+        </div>
+      </div>
 
-      {/* Upcoming Grand Prix & Live Countdown */}
-      <section className="container-x py-10">
-        <SectionHeader
-          eyebrow={isLiveSeason ? 'Next On The Grid' : `${selectedYear} Spotlight`}
-          title={isLiveSeason ? 'Upcoming Grand Prix' : 'Featured Grand Prix'}
-          to="/calendar"
-          linkLabel="Full Calendar"
+      <div className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-dim sm:flex">
+        <span className="font-mono text-[10px] uppercase tracking-widest2">Scroll</span>
+        <motion.span
+          className="block h-8 w-px bg-gradient-to-b from-white/50 to-transparent"
+          animate={{ scaleY: [0.3, 1, 0.3], originY: 0 }}
+          transition={{ duration: 2, repeat: Infinity }}
         />
-        {upcomingLoading ? (
-          <CardSkeleton />
-        ) : upcomingError ? (
-          <ErrorState message={upcomingError} onRetry={reloadUpcoming} />
-        ) : upcomingRace ? (
-          <div className="surface relative overflow-hidden p-6 md:p-8 border border-line hover:border-apex/40 transition">
-            <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-apex/10 blur-3xl pointer-events-none" />
-            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+      </div>
+    </section>
+  )
+}
+
+function LastRaceTicker({ race }: { race: CalendarRace }) {
+  const item = (
+    <span className="flex shrink-0 items-center gap-8 pr-8">
+      <span className="text-dim">LAST RACE</span>
+      <span>{race.name.toUpperCase()}</span>
+      {race.podium.map((p) => (
+        <span key={p.position} className="flex items-center gap-2">
+          <span className="text-dim">P{p.position}</span>
+          <span className="h-3 w-1 rounded-full" style={{ background: teamColor(p.team.constructor_ref) }} />
+          {p.driver.code ?? p.driver.surname.toUpperCase()}
+        </span>
+      ))}
+      <span className="text-dim">✦</span>
+    </span>
+  )
+  return (
+    <div className="overflow-hidden border-y border-line bg-ink py-3 font-mono text-xs tracking-wider">
+      <motion.div
+        className="flex w-max"
+        animate={{ x: ['0%', '-50%'] }}
+        transition={{ duration: 40, ease: 'linear', repeat: Infinity }}
+      >
+        {Array.from({ length: 8 }).map((_, i) => (
+          <span key={i}>{item}</span>
+        ))}
+      </motion.div>
+    </div>
+  )
+}
+
+function Destinations({ overview, tracks }: { overview: Overview | null; tracks: TrackSummary[] }) {
+  const leader = overview?.drivers[0]
+  const second = overview?.drivers[1]
+  const collage = ['monaco', 'spa', 'suzuka', 'silverstone']
+    .map((r) => tracks.find((t) => t.circuit_ref === r))
+    .filter((t): t is TrackSummary => Boolean(t))
+
+  return (
+    <section className="shell mt-24">
+      <Reveal>
+        <p className="eyebrow">Where to</p>
+      </Reveal>
+      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+        <Reveal className="lg:col-span-2">
+          <Link
+            to="/tracks"
+            className="group relative flex h-full min-h-[320px] flex-col justify-between overflow-hidden rounded-3xl border border-line bg-ink p-7 transition hover:border-white/20"
+          >
+            <div className="grid grid-cols-4 gap-4 opacity-80 transition duration-500 group-hover:opacity-100">
+              {collage.map((t) => (
+                <div key={t.circuit_ref} className="aspect-square">
+                  <TrackMap track={t} variant="thumb" runner className="h-full w-full" />
+                </div>
+              ))}
+            </div>
+            <div className="mt-8 flex items-end justify-between gap-6">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">{getCountryFlag(upcomingRace.circuit?.country)}</span>
-                  <span className="text-xs font-semibold uppercase tracking-[0.2em] text-apex">
-                    Round {upcomingRace.round} · {upcomingRace.season_year}
-                  </span>
-                </div>
-                <h3 className="mt-2 font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-wide text-fg">
-                  {upcomingRace.name}
-                </h3>
-                <p className="mt-2 text-sm text-muted">
-                  {upcomingRace.circuit?.name} — {upcomingRace.circuit?.location}, {upcomingRace.circuit?.country}
-                </p>
-                <p className="mt-1 text-xs font-mono uppercase tracking-wider text-muted/70">
-                  Race Date: {upcomingRace.date} {upcomingRace.time ? `· ${upcomingRace.time} UTC` : ''}
+                <h2 className="display text-4xl sm:text-5xl">Tracks</h2>
+                <p className="mt-3 max-w-md text-muted">
+                  {tracks.length || 'Every'} circuits from real lap traces. Every corner numbered, measured and
+                  classified.
                 </p>
               </div>
-
-              {/* Countdown Ticker for upcoming race */}
-              <div className="flex flex-col items-start gap-4 lg:items-end">
-                <span className="text-xs uppercase tracking-widest text-muted">Lights Out Countdown</span>
-                <RaceCountdown date={upcomingRace.date} time={upcomingRace.time} />
-                <Link to="/calendar" className="btn-primary mt-2">
-                  Grand Prix Hub →
-                </Link>
-              </div>
+              <Arrow />
             </div>
-          </div>
-        ) : (
-          <EmptyState title="Schedule not loaded" message="No Grand Prix scheduled for this season." />
-        )}
-      </section>
+          </Link>
+        </Reveal>
 
-      {/* Championship Leaders (Driver Cards with Team Themes) */}
-      <section className="container-x py-10">
-        <SectionHeader
-          eyebrow="Title Contenders"
-          title={`${selectedYear} Championship Leaders`}
-          to="/drivers"
-          linkLabel="All Drivers"
-        />
-        {driversLoading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-        ) : driversError ? (
-          <ErrorState message={driversError} onRetry={reloadDrivers} />
-        ) : topDrivers && topDrivers.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {topDrivers.slice(0, 4).map((standing) => {
-              const flag = getCountryFlag(standing.driver.nationality)
-              return (
-                <div
-                  key={standing.driver.driver_ref}
-                  className="surface group relative p-5 transition duration-200 hover:border-apex/60"
-                >
-                  <div className="flex items-start justify-between">
-                    <span
-                      className={`flex h-10 w-10 items-center justify-center rounded-lg font-display text-xl font-black ${
-                        standing.position === 1
-                          ? 'bg-amber-400 text-ink shadow-md shadow-amber-400/20'
-                          : standing.position === 2
-                          ? 'bg-slate-300 text-ink'
-                          : standing.position === 3
-                          ? 'bg-amber-700 text-white'
-                          : 'bg-surface/90 text-muted'
-                      }`}
-                    >
-                      P{standing.position}
-                    </span>
-                    <span className="font-mono text-sm font-bold text-muted/80">
-                      {standing.driver.permanent_number ? `#${standing.driver.permanent_number}` : standing.driver.code}
-                    </span>
-                  </div>
-
-                  <h4 className="mt-4 font-display text-2xl font-black uppercase tracking-wide text-fg group-hover:text-apex transition-colors">
-                    {standing.driver.forename} {standing.driver.surname}
-                  </h4>
-                  <p className="mt-1 text-xs uppercase tracking-wider text-muted flex items-center gap-1.5">
-                    <span>{flag}</span>
-                    <span>{standing.driver.nationality}</span>
-                  </p>
-
-                  <div className="mt-5 flex items-center justify-between border-t border-line/40 pt-3">
-                    <span className="font-mono text-lg font-bold text-fg">
-                      {standing.points} <span className="text-xs text-muted">PTS</span>
-                    </span>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                      {standing.wins} {standing.wins === 1 ? 'Win' : 'Wins'}
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <EmptyState title="Drivers not loaded" message="No driver standings available." />
-        )}
-      </section>
-
-      {/* Latest Completed Race & Podium Finishers */}
-      <section className="container-x py-10">
-        <SectionHeader
-          eyebrow="Recent Action"
-          title={`${selectedYear} Latest Race Result`}
-          to="/calendar"
-          linkLabel="All Results"
-        />
-        {latestLoading ? (
-          <CardSkeleton />
-        ) : latestError ? (
-          <ErrorState message={latestError} onRetry={reloadLatest} />
-        ) : latestRaceData ? (
-          <div className="surface p-6 sm:p-8 border border-line">
-            <div className="mb-6 flex flex-col justify-between border-b border-line/40 pb-4 sm:flex-row sm:items-center">
+        <Reveal delay={0.08}>
+          <Link
+            to="/standings"
+            className="group relative flex h-full min-h-[320px] flex-col justify-between overflow-hidden rounded-3xl border border-line bg-ink p-7 transition hover:border-white/20"
+          >
+            {leader ? (
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg">{getCountryFlag(latestRaceData.race.circuit?.country)}</span>
-                  <span className="text-xs font-semibold uppercase tracking-[0.2em] text-apex">
-                    Round {latestRaceData.race.round} Podium
-                  </span>
+                <p className="eyebrow">Championship leader</p>
+                <div className="mt-5 flex items-center gap-3">
+                  <TeamStripe team={leader.team.constructor_ref} className="h-12" />
+                  <div>
+                    <div className="display text-3xl">{leader.driver?.surname}</div>
+                    <div className="text-sm text-muted">{leader.team.name}</div>
+                  </div>
                 </div>
-                <h3 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-wide text-fg">
-                  {latestRaceData.race.name}
-                </h3>
+                <div className="mt-6 flex items-baseline gap-3">
+                  <span className="num text-5xl font-semibold">{pts(leader.points)}</span>
+                  <span className="text-sm text-muted">pts</span>
+                  {second && (
+                    <span className="num ml-auto text-sm text-volt">+{pts(leader.points - second.points)}</span>
+                  )}
+                </div>
               </div>
-              <span className="mt-2 text-xs text-muted sm:mt-0 font-mono">
-                {latestRaceData.race.circuit?.name} · {latestRaceData.race.date}
-              </span>
+            ) : (
+              <p className="eyebrow">Drivers · Constructors</p>
+            )}
+            <div className="mt-8 flex items-end justify-between">
+              <h2 className="display text-[clamp(2rem,3.2vw,3rem)]">Standings</h2>
+              <Arrow />
             </div>
+            <div
+              className="pointer-events-none absolute -right-20 -top-20 h-60 w-60 rounded-full opacity-20 blur-3xl transition group-hover:opacity-40"
+              style={{ background: teamColor(leader?.team.constructor_ref) }}
+            />
+          </Link>
+        </Reveal>
+      </div>
+    </section>
+  )
+}
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {latestRaceData.results.slice(0, 3).map((res) => {
-                const theme = getTeamTheme(res.constructor?.constructor_ref)
-                return (
-                  <div
-                    key={res.id}
-                    className={`relative flex items-center justify-between rounded-lg border p-4 sm:p-5 transition ${
-                      res.position === 1
-                        ? 'border-amber-400/50 bg-amber-400/10 shadow-lg shadow-amber-400/5'
-                        : res.position === 2
-                        ? 'border-slate-300/50 bg-slate-300/10'
-                        : 'border-amber-700/50 bg-amber-700/10'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-full font-display text-lg font-black ${
-                          res.position === 1
-                            ? 'bg-amber-400 text-ink shadow-md'
-                            : res.position === 2
-                            ? 'bg-slate-300 text-ink'
-                            : 'bg-amber-700 text-white'
-                        }`}
-                      >
-                        P{res.position}
-                      </span>
-                      <div>
-                        <p className="font-display text-lg font-bold uppercase tracking-wide text-fg">
-                          {res.driver?.forename} {res.driver?.surname}
-                        </p>
-                        <p className="text-xs font-semibold flex items-center gap-1.5" style={{ color: theme.primary }}>
-                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: theme.primary }} />
-                          {res.constructor?.name}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span className="font-mono text-sm font-bold text-fg">+{res.points} PTS</span>
-                      <p className="text-[11px] text-muted font-mono">{res.time_text ?? res.status}</p>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        ) : (
-          <EmptyState title="No results loaded" message="No race results recorded for this season yet." />
-        )}
-      </section>
+function Arrow() {
+  return (
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line text-lg transition duration-300 group-hover:translate-x-1 group-hover:border-white group-hover:bg-white group-hover:text-black">
+      →
+    </span>
+  )
+}
 
-      {/* Featured Circuits Grid */}
-      <section className="container-x py-10">
-        <SectionHeader eyebrow="Explore Circuits" title="Iconic Tracks" to="/circuits" linkLabel="All Circuits" />
-        {circuitsLoading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-        ) : circuitsError ? (
-          <ErrorState message={circuitsError} onRetry={reloadCircuits} />
-        ) : circuits && circuits.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {circuits.map((c) => {
-              const flag = getCountryFlag(c.country)
-              return (
-                <div key={c.circuit_ref} className="surface group p-5 transition duration-200 hover:border-apex/60">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs uppercase tracking-widest text-muted">{c.country}</span>
-                    <span className="text-lg">{flag}</span>
-                  </div>
-                  <h4 className="mt-2 font-display text-lg font-bold text-fg group-hover:text-apex transition-colors">
-                    {c.name}
-                  </h4>
-                  <p className="mt-1 text-xs text-muted">{c.location ?? '—'}</p>
-                  <div className="mt-4 flex items-center justify-between text-xs text-muted/80 border-t border-line/30 pt-3">
-                    <span className="font-mono text-[11px]">{c.latitude ? `${c.latitude.toFixed(2)}°N` : ''}</span>
-                    <Link to={`/circuits/${c.circuit_ref}`} className="font-semibold text-apex hover:underline">
-                      View Track →
+function Championship({ overview }: { overview: Overview }) {
+  return (
+    <section className="shell mt-24">
+      <Reveal className="flex items-end justify-between">
+        <div>
+          <p className="eyebrow">{overview.season_year} championship</p>
+          <h2 className="display mt-3 text-4xl sm:text-5xl">The order</h2>
+        </div>
+        <Link to="/standings" className="btn-outline hidden sm:inline-flex">
+          Full standings →
+        </Link>
+      </Reveal>
+      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+        <Reveal>
+          <BarTable title="Drivers" rows={overview.drivers.slice(0, 6)} />
+        </Reveal>
+        <Reveal delay={0.08}>
+          <BarTable title="Constructors" rows={overview.constructors.slice(0, 6)} />
+        </Reveal>
+      </div>
+    </section>
+  )
+}
+
+function BarTable({ title, rows }: { title: string; rows: StandingRow[] }) {
+  const max = Math.max(...rows.map((r) => r.points), 1)
+  return (
+    <div className="card p-6">
+      <div className="eyebrow">{title}</div>
+      <ol className="mt-5 space-y-3">
+        {rows.map((r, i) => {
+          const color = teamColor(r.team.constructor_ref)
+          const name = r.driver ? fullName(r.driver) : r.team.name
+          return (
+            <li key={r.driver?.driver_ref ?? r.team.constructor_ref} className="grid grid-cols-[1.5rem_1fr_auto] items-center gap-3">
+              <span className="num text-sm text-dim">{r.position}</span>
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  {r.driver ? (
+                    <Link to={`/drivers/${r.driver.driver_ref}`} className="truncate hover:text-cyan">
+                      {name}
                     </Link>
-                  </div>
+                  ) : (
+                    <span className="truncate">{name}</span>
+                  )}
+                  {r.driver && <span className="truncate text-xs text-dim">{r.team.name}</span>}
                 </div>
-              )
-            })}
-          </div>
-        ) : (
-          <EmptyState title="Circuits not loaded" message="No circuit data available." />
-        )}
-      </section>
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/5">
+                  <motion.div
+                    className="h-full rounded-full"
+                    style={{ background: color, boxShadow: `0 0 12px ${color}` }}
+                    initial={{ width: 0 }}
+                    whileInView={{ width: `${(r.points / max) * 100}%` }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 1, delay: i * 0.06, ease: [0.2, 0.8, 0.2, 1] }}
+                  />
+                </div>
+              </div>
+              <span className="num w-14 text-right text-sm font-semibold">{pts(r.points)}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
 
-      {/* Interactive Standings Progression Tabs */}
-      <section className="container-x py-10">
-        <SectionHeader
-          eyebrow="Championship Table"
-          title={`${selectedYear} Standings`}
-          to="/statistics"
-          linkLabel="Full Statistics"
-        />
-        {driversLoading || constrLoading ? (
-          <LoadingSkeleton className="h-72 w-full" />
-        ) : (
-          <StandingsTabs
-            driverStandings={topDrivers ?? []}
-            constructorStandings={constructorStandings ?? []}
-          />
-        )}
-      </section>
-    </PageTransition>
+function Podium({ race }: { race: CalendarRace }) {
+  const order = [race.podium[1], race.podium[0], race.podium[2]]
+  const heights = ['h-40', 'h-56', 'h-32']
+  return (
+    <section className="shell mt-24">
+      <Reveal>
+        <p className="eyebrow">
+          Last race · Round {race.round} · {race.name}
+        </p>
+        <h2 className="display mt-3 text-4xl sm:text-5xl">The podium</h2>
+      </Reveal>
+      <div className="mt-10 grid grid-cols-3 items-end gap-3 sm:gap-5">
+        {order.map((p, i) => {
+          const color = teamColor(p.team.constructor_ref)
+          return (
+            <Reveal key={p.position} delay={[0.15, 0, 0.3][i]}>
+              <Link to={`/drivers/${p.driver.driver_ref}`} className="group block">
+                <div className="mb-4 text-center">
+                  <div className="display text-2xl transition group-hover:text-cyan sm:text-4xl">
+                    {p.driver.code ?? p.driver.surname}
+                  </div>
+                  <div className="mt-1 truncate text-xs text-muted sm:text-sm">{fullName(p.driver)}</div>
+                  <div className="num mt-1 text-[11px] text-dim">{p.time_text ?? ''}</div>
+                </div>
+                <div
+                  className={`relative ${heights[i]} overflow-hidden rounded-t-2xl border border-b-0 border-line`}
+                  style={{ background: `linear-gradient(180deg, ${color}33, transparent 80%)` }}
+                >
+                  <div className="absolute inset-x-0 top-0 h-0.5" style={{ background: color, boxShadow: `0 0 20px ${color}` }} />
+                  <div className="display absolute inset-x-0 top-4 text-center text-5xl text-white/80 sm:text-7xl">
+                    {p.position}
+                  </div>
+                  <div className="absolute inset-x-0 bottom-3 truncate px-2 text-center text-[11px] text-muted">{p.team.name}</div>
+                </div>
+              </Link>
+            </Reveal>
+          )
+        })}
+      </div>
+      <div className="hairline" />
+    </section>
   )
 }

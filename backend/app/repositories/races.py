@@ -1,7 +1,7 @@
 from datetime import date
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
+from app.core.upsert import insert_for
 
 from app.models.race import Race
 from app.models.result import Result
@@ -12,9 +12,9 @@ class RaceRepository:
         self.db = db
 
     def upsert(self, data: dict) -> Race:
-        stmt = insert(Race).values(**data)
+        stmt = insert_for(self.db, Race).values(**data)
         stmt = stmt.on_conflict_do_update(
-            constraint="uq_race_season_round",
+            index_elements=["season_year", "round"],
             set_={
                 "circuit_id": stmt.excluded.circuit_id,
                 "name": stmt.excluded.name,

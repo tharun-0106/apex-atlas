@@ -2,11 +2,35 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.schemas.insights import Progression, StandingRow
 from app.schemas.standing import ConstructorStandingResponse, DriverStandingResponse
+from app.services.insights import latest_season, progression, standings
 from app.services.seasons import SeasonService
 from app.services.standings import StandingsService
 
 router = APIRouter(prefix="/standings", tags=["standings"])
+
+
+@router.get("", response_model=dict[str, list[StandingRow]])
+def get_standings(
+    year: int | None = Query(None, description="Season year (defaults to latest)"),
+    db: Session = Depends(get_db),
+) -> dict[str, list[StandingRow]]:
+    """Both championships; driver rows carry the driver's current team."""
+    target_year = year or latest_season(db)
+    return standings(db, target_year) if target_year else {"drivers": [], "constructors": []}
+
+
+@router.get("/progression", response_model=Progression)
+def get_progression(
+    year: int | None = Query(None, description="Season year (defaults to latest)"),
+    db: Session = Depends(get_db),
+) -> Progression:
+    """Cumulative points after each completed round (Grand Prix plus sprint points)."""
+    target_year = year or latest_season(db)
+    if not target_year:
+        return Progression(season_year=0, rounds=[], drivers=[], constructors=[])
+    return progression(db, target_year)
 
 
 @router.get("/drivers", response_model=list[DriverStandingResponse])

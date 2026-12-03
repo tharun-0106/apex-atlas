@@ -1,6 +1,6 @@
 from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+from app.core.upsert import insert_for
 
 from app.models.constructor import Constructor
 from app.models.driver import Driver
@@ -14,7 +14,7 @@ class SeasonRepository:
         self.db = db
 
     def upsert(self, year: int, url: str | None = None) -> Season:
-        stmt = insert(Season).values(year=year, url=url)
+        stmt = insert_for(self.db, Season).values(year=year, url=url)
         stmt = stmt.on_conflict_do_update(
             index_elements=[Season.year],
             set_={"url": stmt.excluded.url},

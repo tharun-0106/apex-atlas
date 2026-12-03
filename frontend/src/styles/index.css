@@ -1,53 +1,105 @@
+@import '@fontsource-variable/unbounded';
+@import '@fontsource-variable/inter-tight';
+@import '@fontsource-variable/jetbrains-mono';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
   html {
-    background: #101319;
-    color: #f2f3f5;
-    scroll-behavior: smooth;
+    background: #000;
+    color: #f4f4f7;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-ink font-sans text-fg antialiased;
+    @apply bg-void font-sans text-fg antialiased;
     margin: 0;
+    font-feature-settings: 'ss01', 'cv11';
   }
   ::selection {
-    background: #e10600;
+    background: #ff2e3b;
     color: #fff;
   }
   :focus-visible {
-    outline: 2px solid #e10600;
-    outline-offset: 2px;
+    outline: 2px solid #2ee6ff;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #000;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1c1c24;
+    border-radius: 999px;
+    border: 2px solid #000;
   }
 }
 
 @layer components {
-  .container-x {
-    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  .shell {
+    @apply mx-auto w-full max-w-[1400px] px-5 sm:px-8 lg:px-12;
   }
   .eyebrow {
-    @apply font-display text-sm font-semibold uppercase tracking-[0.28em] text-apex;
+    @apply font-mono text-[11px] font-medium uppercase tracking-widest2 text-muted;
   }
-  .section-title {
-    @apply font-display text-4xl font-bold uppercase leading-none tracking-tight sm:text-5xl;
+  .display {
+    @apply font-display font-bold uppercase leading-[0.92] tracking-tight;
+  }
+  .num {
+    @apply font-mono tabular-nums;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-panel;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-muted transition;
+  }
+  .chip-on {
+    @apply border-white/30 bg-white text-black;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 font-display text-base font-bold uppercase tracking-widest transition duration-200;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition duration-200;
   }
-  .btn-primary {
-    @apply btn bg-apex text-white hover:shadow-glow hover:brightness-110;
+  .btn-light {
+    @apply btn bg-white text-black hover:bg-cyan;
   }
-  .btn-ghost {
-    @apply btn border border-white/25 text-fg hover:border-apex hover:text-white;
+  .btn-outline {
+    @apply btn border border-white/15 text-fg hover:border-white/40 hover:bg-white/5;
   }
-  .surface {
-    @apply border border-line bg-card;
+  .hairline {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+    height: 1px;
   }
 }
 
+/* Faint engineering grid behind hero areas */
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+
+.noise::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 .skeleton {
-  background: linear-gradient(90deg, #1c222d 25%, #252d3b 37%, #1c222d 63%);
+  background: linear-gradient(90deg, #0d0d12 25%, #17171f 37%, #0d0d12 63%);
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;
 }
@@ -60,8 +112,35 @@
   }
 }
 
+/* A light that laps the circuit: dash runs along a path with pathLength=1000 */
+@keyframes lap {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -1000;
+  }
+}
+.lap-runner {
+  animation: lap var(--lap-time, 6s) linear infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .skeleton {
+  .skeleton,
+  .lap-runner {
     animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

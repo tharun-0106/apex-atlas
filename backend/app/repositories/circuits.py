@@ -1,6 +1,6 @@
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+from app.core.upsert import insert_for
 
 from app.models.circuit import Circuit
 from app.models.constructor import Constructor
@@ -14,7 +14,7 @@ class CircuitRepository:
         self.db = db
 
     def upsert(self, data: dict) -> Circuit:
-        stmt = insert(Circuit).values(**data)
+        stmt = insert_for(self.db, Circuit).values(**data)
         stmt = stmt.on_conflict_do_update(
             index_elements=[Circuit.circuit_ref],
             set_={
