@@ -2,22 +2,61 @@
 
 **Every Formula 1 circuit, mapped corner by corner.**
 
-A dark, neon-lit Formula 1 explorer with circuit maps drawn from real recorded laps.
+A dark, neon-lit Formula 1 explorer with circuit maps drawn from real recorded laps. Browse every track raced
+since 2017, follow each championship race by race, and look up any driver.
 
 Created by **Tharun D**.
 
 ## Features
 
-- **Home:** next race countdown, latest podium and championship leaders.
-- **Tracks:** all 33 circuits raced since 2017, with corner-by-corner details, past winners and records.
-- **Standings:** points progression charts and full tables for drivers and constructors.
-- **Calendar:** every round with its circuit, podium and sprint flag.
-- **Drivers:** career totals and race-by-race results for each driver.
+### Home
+A live countdown to the next Grand Prix, with its circuit lapping on screen. Below it are the championship
+leaders, the latest podium, and shortcuts to the tracks and standings.
+
+### Tracks
+All 33 circuits raced since 2017. Choose one and it expands into a full-screen black view, edged in its own
+neon colours.
+
+- Hover or tap a numbered corner to light up that part of the track.
+- See whether it turns left or right, how sharp it is, and how far it is from the start line.
+- Check the circuit's length, direction and longest straight.
+- Look back at past winners and records.
+
+Corner details are available for 30 of the circuits. The other three show the track outline.
+
+### Standings
+Points progression charts for drivers and constructors, including sprint points, with full tables for each
+season.
+
+### Calendar
+Every round of the season with its circuit, podium and sprint weekends marked.
+
+### Drivers
+The season's grid, plus a profile for each driver with career totals, season-by-season results and a chart of
+starting place against finishing place. Totals cover 2017 onwards.
+
+## Controls
+
+| Action | How |
+|--------|-----|
+| Step through corners | ← and → in the track view |
+| Close the track view | Esc |
+| Return to the top | The arrow button at the bottom right |
+| Go home | Click the logo |
 
 ## Tech stack
 
-React, TypeScript, Vite, Tailwind CSS and Framer Motion on the front end. Python, FastAPI, SQLAlchemy and
-PostgreSQL on the back end.
+- **Front end:** React, TypeScript, Vite, Tailwind CSS, Framer Motion and React Router. The track maps and charts
+  are hand-built SVG.
+- **Back end:** Python, FastAPI, SQLAlchemy, Alembic and PostgreSQL.
+
+## How it works
+
+1. Season results are fetched from the Jolpica F1 API.
+2. Each lap trace is turned into a smooth track map, and its corners are measured from the shape itself.
+3. The data is exported as JSON files that the site reads directly, so it can run without a server or database.
+
+A FastAPI and PostgreSQL mode is also included for development.
 
 ## Run locally
 
