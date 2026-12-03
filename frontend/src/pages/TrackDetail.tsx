@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import BackToTop from '../components/BackToTop'
 import TrackMap from '../components/TrackMap'
 import { ErrorPanel, Skeleton, TeamStripe } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
@@ -28,6 +29,7 @@ export default function TrackDetail({ circuitRef, order, onClose, onGo }: Props)
   const [pinned, setPinned] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const active = hovered ?? pinned
+  const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setPinned(null)
@@ -78,6 +80,7 @@ export default function TrackDetail({ circuitRef, order, onClose, onGo }: Props)
 
   return (
     <motion.div
+      ref={scroller}
       className="fixed inset-0 z-[70] overflow-y-auto bg-black"
       initial={origin ? { clipPath: origin, opacity: 1 } : { opacity: 0 }}
       animate={{ clipPath: FULL_CLIP, opacity: 1 }}
@@ -195,6 +198,8 @@ export default function TrackDetail({ circuitRef, order, onClose, onGo }: Props)
 
         {detail && <History detail={detail} />}
       </div>
+
+      <BackToTop container={scroller} />
     </motion.div>
   )
 }

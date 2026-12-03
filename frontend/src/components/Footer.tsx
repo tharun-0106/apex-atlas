@@ -5,7 +5,7 @@ import { NAV } from './Navbar'
 export default function Footer() {
   return (
     <footer className="mt-24 border-t border-line">
-      <div className="shell flex flex-col gap-8 py-10 sm:flex-row sm:items-center sm:justify-between">
+      <div className="shell flex flex-col gap-8 pb-24 pt-10 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <LogoMark className="h-6 w-6" />
           <span className="text-sm text-muted">

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { scrollToTop } from '../utils/scroll'
 
 /** A racing line clipping an apex: the mark. */
 export function LogoMark({ className = 'h-7 w-7' }: { className?: string }) {
@@ -18,7 +19,7 @@ export function LogoMark({ className = 'h-7 w-7' }: { className?: string }) {
 
 export default function Logo() {
   return (
-    <Link to="/" className="group flex items-center gap-2.5" aria-label="Apex Atlas home">
+    <Link to="/" onClick={() => scrollToTop()} className="group flex items-center gap-2.5" aria-label="Apex Atlas home">
       <LogoMark />
       <span className="font-display text-[15px] font-bold uppercase tracking-[0.08em]">
         Apex<span className="text-muted transition group-hover:text-fg">Atlas</span>
