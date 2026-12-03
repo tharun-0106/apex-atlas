@@ -4,6 +4,7 @@
     uv run python -m app.cli sync --from 2017 --to 2026  # a range
     uv run python -m app.cli build-layouts             # regenerate circuit maps
     uv run python -m app.cli export-static             # whole site as JSON, no database needed
+    uv run python -m app.cli snapshot --year 2025      # save a finished season for the export
 """
 import argparse
 import asyncio
@@ -51,6 +52,22 @@ async def _run_export(out: Path, first: int, last: int) -> None:
     print(f"Exported {meta['files']} files for seasons {meta['seasons']} to {out.resolve()}")
 
 
+async def _run_snapshot(years: list[int]) -> None:
+    from sqlalchemy.orm import Session
+
+    from app.services import snapshots
+    from app.services.sync import SyncService
+
+    # Fetching needs no database; the session is never used
+    service = SyncService(Session())
+    for year in years:
+        data = await service.fetch_season_data(year)
+        if data is None:
+            print(f"{year}: no calendar published, nothing saved")
+            continue
+        print(f"{year}: saved {snapshots.save(year, data)}")
+
+
 def main() -> None:
     configure_logging("INFO")
     parser = argparse.ArgumentParser(description="Apex Atlas management commands")
@@ -76,6 +93,11 @@ def main() -> None:
         help="Output directory (default: frontend/public/data)",
     )
 
+    snapshot = sub.add_parser("snapshot", help="Save finished seasons so the export need not refetch them")
+    snapshot.add_argument("--year", type=int, help="A single season")
+    snapshot.add_argument("--from", dest="first", type=int, default=2017)
+    snapshot.add_argument("--to", dest="last", type=int, default=this_year - 1)
+
     args = parser.parse_args()
 
     if args.command == "sync":
@@ -91,6 +113,12 @@ def main() -> None:
 
     if args.command == "build-layouts":
         asyncio.run(_run_build_layouts(args.first, args.last))
+
+    if args.command == "snapshot":
+        years = [args.year] if args.year else list(range(args.last, args.first - 1, -1))
+        if any(y >= this_year for y in years):
+            parser.error("only finished seasons can be saved")
+        asyncio.run(_run_snapshot(years))
 
     if args.command == "export-static":
         asyncio.run(_run_export(args.out, args.first, args.last))

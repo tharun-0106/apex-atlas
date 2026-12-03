@@ -68,14 +68,13 @@ class SyncService:
         self.standings = StandingsRepository(db)
         self.seasons = SeasonRepository(db)
 
-    async def sync_season(self, year: int) -> dict[str, Any]:
+    async def fetch_season_data(self, year: int) -> dict[str, Any] | None:
+        """Everything Jolpica has for a season, or None if it has no calendar yet."""
         logger.info("Fetching F1 season %d from Jolpica", year)
         schedule = await self.client.fetch_season_schedule(year)
         if not schedule:
-            # An empty season would become the "latest" season and blank the site
-            logger.warning("No schedule published for %d yet; nothing written", year)
-            return {"year": year, "races": 0, "skipped": True}
-        data = {
+            return None
+        return {
             "season": await self.client.fetch_season(year),
             "circuits": await self.client.fetch_circuits(year),
             "drivers": await self.client.fetch_drivers(year),
@@ -86,6 +85,9 @@ class SyncService:
             "driver_standings": await self.client.fetch_driver_standings(year),
             "constructor_standings": await self.client.fetch_constructor_standings(year),
         }
+
+    def write_season(self, year: int, data: dict[str, Any]) -> dict[str, Any]:
+        """Store one season in a single transaction."""
         try:
             summary = self._write(year, data)
             self.db.commit()
@@ -94,6 +96,14 @@ class SyncService:
             raise
         logger.info("Synced F1 season %d: %s", year, summary)
         return summary
+
+    async def sync_season(self, year: int) -> dict[str, Any]:
+        data = await self.fetch_season_data(year)
+        if data is None:
+            # An empty season would become the "latest" season and blank the site
+            logger.warning("No schedule published for %d yet; nothing written", year)
+            return {"year": year, "races": 0, "skipped": True}
+        return self.write_season(year, data)
 
     def _write(self, year: int, data: dict[str, Any]) -> dict[str, Any]:
         self.seasons.upsert(year=year, url=(data["season"] or {}).get("url"))

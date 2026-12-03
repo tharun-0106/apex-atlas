@@ -52,7 +52,8 @@ starting place against finishing place. Totals cover 2017 onwards.
 
 ## How it works
 
-1. Season results are fetched from the Jolpica F1 API.
+1. Results come from the Jolpica F1 API. Finished seasons are saved in the project, so only the current one is
+   fetched on each build.
 2. Each lap trace is turned into a smooth track map, and its corners are measured from the shape itself.
 3. The data is exported as JSON files that the site reads directly, so it can run without a server or database.
 
@@ -64,7 +65,7 @@ You need [uv](https://docs.astral.sh/uv/) and Node 18+. No database required.
 
 ```bash
 cd backend
-uv run python -m app.cli export-static   # fetches the F1 data (takes a few minutes)
+uv run python -m app.cli export-static   # fetches the current season (about a minute)
 
 cd ../frontend
 npm install

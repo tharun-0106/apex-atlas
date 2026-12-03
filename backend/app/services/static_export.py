@@ -1,6 +1,7 @@
 """Export the whole site's data as static JSON, with no database server.
 
-Seasons are synced from Jolpica into an in-memory SQLite database, then every
+Seasons are loaded into an in-memory SQLite database (finished ones from the
+saved snapshots, the current one from Jolpica), then every
 read model the frontend uses is written to disk. The frontend, built with
 `npm run build:static`, reads these files instead of calling the API, so the
 site can be hosted anywhere static (GitHub Pages, Netlify, Vercel...).
@@ -18,7 +19,7 @@ Layout of the output directory:
 import json
 import logging
 import shutil
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,7 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401 - registers every table on Base.metadata
 from app.core.database import Base
 from app.models import Driver, Race, Result, Season
-from app.services import insights
+from app.services import insights, snapshots
 from app.services.sync import SyncService
 from app.services.track_layouts import load_track_layouts
 
@@ -67,8 +68,12 @@ async def export_static(out: Path, first_year: int, last_year: int) -> dict[str,
     for year in range(last_year, first_year - 1, -1):
         with make_session() as db:
             # Failures propagate: a partial export must never replace a good deployment
-            summary = await SyncService(db).sync_season(year)
-            logger.info("%d: %s", year, summary)
+            service = SyncService(db)
+            saved = snapshots.load(year) if year < date.today().year else None
+            if saved:
+                service.write_season(year, saved)
+            else:
+                await service.sync_season(year)
 
     if out.exists():
         shutil.rmtree(out)

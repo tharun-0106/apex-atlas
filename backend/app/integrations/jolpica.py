@@ -26,7 +26,16 @@ class JolpicaClient(HistoricalDataProvider):
         url = f"{self.base_url}/{path.lstrip('/')}"
         params = {"limit": limit, "offset": offset}
         for attempt in range(MAX_RETRIES):
-            response = await client.get(url, params=params)
+            try:
+                response = await client.get(url, params=params)
+            except httpx.TransportError as exc:
+                # Connect/read timeouts and dropped connections: one blip must not fail a whole export
+                if attempt == MAX_RETRIES - 1:
+                    raise
+                wait = 2 ** (attempt + 1)
+                logger.warning("Jolpica %s on %s, retrying in %ds", type(exc).__name__, path, wait)
+                await asyncio.sleep(wait)
+                continue
             if response.status_code == 429 or response.status_code >= 500:
                 # Jolpica rate-limits bursts (about 4 req/s, 500 req/h); back off and retry
                 wait = float(response.headers.get("Retry-After") or 2 ** (attempt + 1))
