@@ -7,8 +7,6 @@
 A dark, neon-lit Formula 1 explorer with circuit maps drawn from real recorded laps. Browse every track raced
 since 2017, follow each championship race by race, and look up any driver.
 
-Created by **Tharun D**.
-
 ## Features
 
 ### Home
